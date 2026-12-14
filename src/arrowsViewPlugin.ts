@@ -42,8 +42,7 @@ export class ArrowsViewPlugin {
     }
 
     createContainer(view: EditorView) {
-        const container = document.createElement("div");
-        container.addClass(constants.ARROW_CONTAINER_CLASS);
+        const container = createDiv({ cls: constants.ARROW_CONTAINER_CLASS });
         view.scrollDOM.prepend(container);
         this.container = container;
     }
@@ -110,7 +109,7 @@ export class ArrowsViewPlugin {
                 continue;
             }
 
-            const arrowData = rangeCursor.value.spec.arrowIdentifierData;
+            const arrowData = rangeCursor.value.spec.arrowIdentifierData as ArrowIdentifierData | undefined;
             if (!arrowData) {
                 rangeCursor.next();
                 continue;
@@ -330,7 +329,9 @@ export const arrowsViewPlugin = ViewPlugin.fromClass(
                 if (deco == null) return;
 
                 // Fetch the scrollTo attribute from the decoration and scroll to that position
-                const scrollTo = deco.spec.scrollTo;
+                const scrollTo = deco.spec.scrollTo as number | undefined;
+                if (scrollTo == null) return;
+
                 view.dispatch({
                     effects: EditorView.scrollIntoView(scrollTo, {y: "center"})
                 });
@@ -358,11 +359,11 @@ class PrettifiedCircle extends WidgetType {
     }
 
     toDOM() {
-        const span = document.createElement("span");
-        span.style.color = this.color;
-        span.className = constants.ARROW_IDENTIFIER_PRETTIFIED_CIRCLE_CLASS;
-
-        span.textContent = "●" // •
+        const span = createSpan({
+            cls: constants.ARROW_IDENTIFIER_PRETTIFIED_CIRCLE_CLASS,
+            text: "●"
+        });
+        span.setCssProps({ "--arrow-circle-color": this.color });
         return span;
     }
 
@@ -381,8 +382,8 @@ class EmptyWidget extends WidgetType {
     }
 
     toDOM() {
-        const span = document.createElement("span");
-        span.style.display = "none";
+        const span = createSpan();
+        span.hide();
         return span;
     }
 
@@ -404,14 +405,13 @@ class InvisibleCircle extends WidgetType {
     }
 
     toDOM() {
-        const span = document.createElement("span");
-        span.className = constants.ARROW_IDENTIFIER_PRETTIFIED_CIRCLE_CLASS;
-        span.style.opacity = "0";
-        span.style.width = "0";
-        span.style.height = "0";
-        span.style.display = "inline-block";
-        span.textContent = "";
-        return span;
+        return createSpan({
+            cls: [
+                constants.ARROW_IDENTIFIER_PRETTIFIED_CIRCLE_CLASS,
+                constants.ARROW_INVISIBLE_ANCHOR_CLASS
+            ],
+            text: ""
+        });
     }
 
     ignoreEvent() {

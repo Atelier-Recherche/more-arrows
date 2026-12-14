@@ -10,7 +10,7 @@ import { EditorView, ViewUpdate, Decoration, DecorationSet } from "@codemirror/v
 function iterMatches(doc: Text, re: RegExp, from: number, to: number, f: (from: number, m: RegExpExecArray) => void) {
   re.lastIndex = 0
   for (let cursor = doc.iterRange(from, to), pos = from, m; !cursor.next().done; pos += cursor.value.length) {
-    if (!cursor.lineBreak) while (m = re.exec(cursor.value))
+    if (!cursor.lineBreak) while ((m = re.exec(cursor.value)) !== null)
       f(pos + m.index, m)
   }
 }

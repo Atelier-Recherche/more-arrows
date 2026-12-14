@@ -10,15 +10,16 @@ export default class ArrowsPlugin extends Plugin {
 	extensions: Extension[];
 	userDefinedColorsDict: {[colorName: string]: string};
 
-	async onload() {
-		await this.loadSettings();
-		this.addSettingTab(new ArrowsSettingTab(this.app, this));
+	onload(): void {
+		void this.loadSettings().then(() => {
+			this.addSettingTab(new ArrowsSettingTab(this.app, this));
 
-		this.extensions = [
-			getArrowsConfigExtension(this.settings),
-			arrowsViewPlugin.extension
-		];
-		this.registerEditorExtension(this.extensions);
+			this.extensions = [
+				getArrowsConfigExtension(this.settings),
+				arrowsViewPlugin.extension
+			];
+			this.registerEditorExtension(this.extensions);
+		});
 	}
 
 	onunload() {

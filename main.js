@@ -58,30 +58,79 @@ var ArrowsSettingTab = class extends import_obsidian.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
+    this.refreshArrowsImmediate = () => {
+      this.plugin.reconfigureArrowsConfig();
+      this.plugin.reloadArrowsViewPlugin();
+    };
+    this.refreshArrowsDebounced = (0, import_obsidian.debounce)(() => {
+      this.refreshArrowsImmediate();
+    }, 1e3);
+  }
+  getSettingDefinitions() {
+    return [
+      {
+        name: "Default arrow color",
+        desc: "The default arrow color, in any valid CSS notation. Use `var(--text-normal)` to default to black/white in light/dark mode.",
+        control: {
+          type: "text",
+          key: "defaultArrowColor",
+          placeholder: "var(--text-normal)"
+        }
+      },
+      {
+        name: "Diagonal arrow style",
+        desc: "The style of diagonal arrows.",
+        control: {
+          type: "dropdown",
+          key: "diagonalArrowStyle",
+          options: {
+            straight: "straight",
+            fluid: "fluid",
+            arc: "arc",
+            magnet: "magnet"
+          }
+        }
+      },
+      {
+        name: "User-defined colors",
+        desc: "A list of custom user-defined colors. Arrows whose color is set to a value in this list will have their color overridden by the specified value. Use the format custom-color-name: color, with each color separated by a new line. e.g. my-custom-color: #26edab",
+        render: (setting) => {
+          setting.addTextArea((text) => text.setValue(this.plugin.settings.userDefinedColors).setPlaceholder("my-custom-color: #26edab\nblue: rgb(0, 98, 255)\ngreen: limegreen").onChange(async (value) => {
+            this.plugin.settings.userDefinedColors = value;
+            this.refreshArrowsDebounced();
+            await this.plugin.saveSettings();
+          }));
+          setting.controlEl.addClass("arrows-custom-colors-input");
+        }
+      }
+    ];
+  }
+  async setControlValue(key, value) {
+    await super.setControlValue(key, value);
+    if (key === "diagonalArrowStyle") {
+      this.refreshArrowsImmediate();
+      return;
+    }
+    if (key === "defaultArrowColor" || key === "userDefinedColors") {
+      this.refreshArrowsDebounced();
+    }
   }
   display() {
     const { containerEl } = this;
     containerEl.empty();
     new import_obsidian.Setting(containerEl).setName("Default arrow color").setDesc("The default arrow color, in any valid CSS notation. Use `var(--text-normal)` to default to black/white in light/dark mode.").addText((text) => text.setPlaceholder("var(--text-normal)").setValue(this.plugin.settings.defaultArrowColor).onChange(async (value) => {
       this.plugin.settings.defaultArrowColor = value;
-      (0, import_obsidian.debounce)(() => {
-        this.plugin.reconfigureArrowsConfig();
-        this.plugin.reloadArrowsViewPlugin();
-      }, 1e3);
+      this.refreshArrowsDebounced();
       await this.plugin.saveSettings();
     }));
     new import_obsidian.Setting(containerEl).setName("Diagonal arrow style").setDesc("The style of diagonal arrows.").addDropdown((text) => text.addOptions({ straight: "straight", fluid: "fluid", arc: "arc", magnet: "magnet" }).setValue(this.plugin.settings.diagonalArrowStyle).onChange(async (value) => {
       this.plugin.settings.diagonalArrowStyle = value;
-      this.plugin.reconfigureArrowsConfig();
-      this.plugin.reloadArrowsViewPlugin();
+      this.refreshArrowsImmediate();
       await this.plugin.saveSettings();
     }));
     const customColorsSetting = new import_obsidian.Setting(containerEl).setName("User-defined colors").setDesc("A list of custom user-defined colors. Arrows whose color is set to a value in this list will have their color overridden by the specified value. Use the format custom-color-name: color, with each color separated by a new line. e.g. my-custom-color: #26edab").addTextArea((text) => text.setValue(this.plugin.settings.userDefinedColors).setPlaceholder("my-custom-color: #26edab\nblue: rgb(0, 98, 255)\ngreen: limegreen").onChange(async (value) => {
       this.plugin.settings.userDefinedColors = value;
-      (0, import_obsidian.debounce)(() => {
-        this.plugin.reconfigureArrowsConfig();
-        this.plugin.reloadArrowsViewPlugin();
-      }, 1e3);
+      this.refreshArrowsDebounced();
       await this.plugin.saveSettings();
     }));
     customColorsSetting.controlEl.addClass("arrows-custom-colors-input");
@@ -98,7 +147,7 @@ function iterMatches(doc, re, from, to, f) {
   re.lastIndex = 0;
   for (let cursor = doc.iterRange(from, to), pos = from, m; !cursor.next().done; pos += cursor.value.length) {
     if (!cursor.lineBreak)
-      while (m = re.exec(cursor.value))
+      while ((m = re.exec(cursor.value)) !== null)
         f(pos + m.index, m);
   }
 }
@@ -1591,6 +1640,7 @@ var import_obsidian2 = require("obsidian");
 // src/consts.ts
 var ARROW_IDENTIFIER_CLASS = "arrow-identifier";
 var ARROW_IDENTIFIER_PRETTIFIED_CIRCLE_CLASS = "arrow-identifier-prettified-circle";
+var ARROW_INVISIBLE_ANCHOR_CLASS = "arrow-invisible-anchor";
 var ARROW_CONTAINER_CLASS = "arrow-container";
 var ARROW_SIZE = 3;
 var DIAGONAL = "diagonal";
@@ -1766,7 +1816,7 @@ function makeArrowArc(line, radius) {
       }
       throw new Error("Invalid data");
     }
-    function captureXY(s, x, y) {
+    function captureXY(_s, x, y) {
       newXY = { x: +x, y: +y };
       return "";
     }
@@ -1853,7 +1903,12 @@ function arrowRecordsEqual(a, b) {
 }
 function iterateCM6(workspace, callback) {
   workspace.iterateAllLeaves((leaf) => {
-    leaf?.view instanceof import_obsidian2.MarkdownView && leaf.view.editor?.cm instanceof import_view.EditorView && callback(leaf.view.editor.cm);
+    if (!(leaf?.view instanceof import_obsidian2.MarkdownView))
+      return;
+    const cm = leaf.view.editor.cm;
+    if (cm instanceof import_view.EditorView) {
+      callback(cm);
+    }
   });
 }
 
@@ -1917,7 +1972,7 @@ var ArrowsManager = class {
               continue;
             const record = this.getArrowRecord(line, startEl, endEl, start.arrowData, end.arrowData, startOffscreen, endOffscreen);
             this.addRecordToMap(newArrows, endEl, record);
-          } catch (e) {
+          } catch {
             continue;
           }
         }
@@ -1969,7 +2024,7 @@ var ArrowsManager = class {
       line = this.drawMarginArrow(startEl, endEl, startArrowData, endArrowData, startOffscreen, endOffscreen);
     }
     if (line) {
-      line.element.style.opacity = startArrowData.opacity.toString();
+      line.element.setCssStyles({ opacity: startArrowData.opacity.toString() });
     }
     return line;
   }
@@ -2082,8 +2137,8 @@ var ArrowsManager = class {
       return boxes[0];
     let closestBox = null;
     let minDistance = Infinity;
-    for (const box of boxes) {
-      if (!(box instanceof HTMLElement))
+    for (const box of Array.from(boxes)) {
+      if (!box.instanceOf(HTMLElement))
         continue;
       const distance = Math.abs(box.offsetLeft - el.offsetLeft);
       if (distance < minDistance) {
@@ -2112,11 +2167,14 @@ var ArrowsManager = class {
     try {
       const pos = arrow.from + 1;
       const { node, offset } = view.domAtPos(pos);
-      let el;
+      let el = null;
       if (node.nodeType === Node.TEXT_NODE) {
         el = node.parentElement;
       } else {
-        el = node.childNodes[offset - 1];
+        const child = node.childNodes[offset - 1];
+        if (child?.instanceOf(HTMLElement)) {
+          el = child;
+        }
       }
       if (!el)
         return;
@@ -2134,8 +2192,7 @@ var ArrowsManager = class {
         else
           return el;
       }
-    } catch (e) {
-      console.log(e);
+    } catch {
       return;
     }
   }
@@ -2213,8 +2270,7 @@ var ArrowsViewPlugin = class {
     this.initialiseArrows(view);
   }
   createContainer(view) {
-    const container = document.createElement("div");
-    container.addClass(ARROW_CONTAINER_CLASS);
+    const container = createDiv({ cls: ARROW_CONTAINER_CLASS });
     view.scrollDOM.prepend(container);
     this.container = container;
   }
@@ -2434,6 +2490,8 @@ var arrowsViewPlugin = import_view2.ViewPlugin.fromClass(ArrowsViewPlugin, {
       if (deco == null)
         return;
       const scrollTo = deco.spec.scrollTo;
+      if (scrollTo == null)
+        return;
       view.dispatch({
         effects: import_view2.EditorView.scrollIntoView(scrollTo, { y: "center" })
       });
@@ -2451,10 +2509,11 @@ var PrettifiedCircle = class extends import_view2.WidgetType {
     return other.color === this.color;
   }
   toDOM() {
-    const span = document.createElement("span");
-    span.style.color = this.color;
-    span.className = ARROW_IDENTIFIER_PRETTIFIED_CIRCLE_CLASS;
-    span.textContent = "\u25CF";
+    const span = createSpan({
+      cls: ARROW_IDENTIFIER_PRETTIFIED_CIRCLE_CLASS,
+      text: "\u25CF"
+    });
+    span.setCssProps({ "--arrow-circle-color": this.color });
     return span;
   }
   ignoreEvent() {
@@ -2469,8 +2528,8 @@ var EmptyWidget = class extends import_view2.WidgetType {
     return true;
   }
   toDOM() {
-    const span = document.createElement("span");
-    span.style.display = "none";
+    const span = createSpan();
+    span.hide();
     return span;
   }
   ignoreEvent() {
@@ -2486,14 +2545,13 @@ var InvisibleCircle = class extends import_view2.WidgetType {
     return true;
   }
   toDOM() {
-    const span = document.createElement("span");
-    span.className = ARROW_IDENTIFIER_PRETTIFIED_CIRCLE_CLASS;
-    span.style.opacity = "0";
-    span.style.width = "0";
-    span.style.height = "0";
-    span.style.display = "inline-block";
-    span.textContent = "";
-    return span;
+    return createSpan({
+      cls: [
+        ARROW_IDENTIFIER_PRETTIFIED_CIRCLE_CLASS,
+        ARROW_INVISIBLE_ANCHOR_CLASS
+      ],
+      text: ""
+    });
   }
   ignoreEvent() {
     return false;
@@ -2502,14 +2560,15 @@ var InvisibleCircle = class extends import_view2.WidgetType {
 
 // src/main.ts
 var ArrowsPlugin = class extends import_obsidian3.Plugin {
-  async onload() {
-    await this.loadSettings();
-    this.addSettingTab(new ArrowsSettingTab(this.app, this));
-    this.extensions = [
-      getArrowsConfigExtension(this.settings),
-      arrowsViewPlugin.extension
-    ];
-    this.registerEditorExtension(this.extensions);
+  onload() {
+    void this.loadSettings().then(() => {
+      this.addSettingTab(new ArrowsSettingTab(this.app, this));
+      this.extensions = [
+        getArrowsConfigExtension(this.settings),
+        arrowsViewPlugin.extension
+      ];
+      this.registerEditorExtension(this.extensions);
+    });
   }
   onunload() {
     const leaderLineDefs = document.getElementById("leader-line-defs");

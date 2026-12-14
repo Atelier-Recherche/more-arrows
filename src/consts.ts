@@ -2,6 +2,7 @@ export const ARROW_IDENTIFIER_CLASS = "arrow-identifier";
 export const ARROW_START_IDENTIFIER_CLASS = "arrow-start-identifier";
 export const ARROW_END_IDENTIFIER_CLASS = "arrow-end-identifier";
 export const ARROW_IDENTIFIER_PRETTIFIED_CIRCLE_CLASS = "arrow-identifier-prettified-circle";
+export const ARROW_INVISIBLE_ANCHOR_CLASS = "arrow-invisible-anchor";
 export const ARROW_CONTAINER_CLASS = "arrow-container";
 
 export const ARROW_SIZE = 3;

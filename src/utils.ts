@@ -271,7 +271,7 @@ export function makeArrowArc(line: LeaderLine, radius: number) {
             throw new Error('Invalid data');
         }
 
-        function captureXY(s: any, x :number, y:number) {
+        function captureXY(_s: string, x: string, y: string) {
             newXY = {x: +x, y: +y};
             return '';
         }
@@ -404,10 +404,16 @@ export function arrowRecordsEqual(a: ArrowRecord, b: ArrowRecord) {
         && offsetPositionsEqual(a.endElPos, b.endElPos));
 }
 
+interface MarkdownEditorWithCm {
+    cm?: EditorView;
+}
+
 export function iterateCM6(workspace: Workspace, callback: (editor: EditorView) => unknown) {
     workspace.iterateAllLeaves(leaf => {
-        leaf?.view instanceof MarkdownView &&
-        (leaf.view.editor as any)?.cm instanceof EditorView &&
-        callback((leaf.view.editor as any).cm);
+        if (!(leaf?.view instanceof MarkdownView)) return;
+        const cm = (leaf.view.editor as MarkdownEditorWithCm).cm;
+        if (cm instanceof EditorView) {
+            callback(cm);
+        }
     });
 }

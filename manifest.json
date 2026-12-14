@@ -1,9 +1,9 @@
 {
 	"id": "more-arrows",
 	"name": "MoreArrows",
-	"version": "1.1.1",
+	"version": "1.1.2",
 	"minAppVersion": "1.0.0",
-	"description": "Draw arrows across different parts of your notes, similar to on paper",
+	"description": "Draw arrows across different parts of your notes, similar to on paper.",
 	"author": "l'Atelier",
 	"authorUrl": "https://atelier.atechnologie.fr/activites/programmation-doutils/",
 	"isDesktopOnly": false

@@ -4,10 +4,18 @@
 
 .arrow-identifier-prettified-circle {
     size: 1em;
+    color: var(--arrow-circle-color, var(--text-normal));
 }
 
 .arrow-identifier-prettified-circle:hover {
     cursor: pointer;
+}
+
+.arrow-invisible-anchor {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    display: inline-block;
 }
 
 .arrow-box {

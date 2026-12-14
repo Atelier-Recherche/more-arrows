@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -35,8 +37,15 @@ jobs:
           test -f main.js
           test -f manifest.json
           test -f styles.css
-          test -f versions.json
           test -f more-arrows-release-notes.md
+
+      - name: Generate artifact attestation
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
 
       - name: Create GitHub release (latest)
         uses: softprops/action-gh-release@v2
@@ -51,4 +60,3 @@ jobs:
             main.js
             manifest.json
             styles.css
-            versions.json

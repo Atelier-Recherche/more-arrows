@@ -21,7 +21,7 @@ export class ArrowsManager {
     drawArrows(arrowIdentifierCollections: ArrowIdentifierCollection[]) {
         const view = this.view;
         const oldArrows = this.arrows;
-        const newArrows = new Map();
+        const newArrows = new Map<HTMLElement, ArrowRecord[]>();
 
         for (const arrowIdentifierCollection of arrowIdentifierCollections) {
             const start = arrowIdentifierCollection.start;
@@ -60,8 +60,7 @@ export class ArrowsManager {
 
                         this.addRecordToMap(newArrows, endEl, record);
                     }
-                    catch (e) {
-                        // console.log("Error drawing the arrow.");
+                    catch {
                         continue;
                     }
                 }
@@ -82,7 +81,7 @@ export class ArrowsManager {
         }
     }
 
-    removeRecordFromMap(map: Map<HTMLElement, ArrowRecord[]>, endEl:HTMLElement, recordIndex: number) {
+    removeRecordFromMap(map: Map<HTMLElement, ArrowRecord[]>, endEl:HTMLElement, recordIndex: number): ArrowRecord | undefined {
         if (!map.has(endEl)) return;
 
         const arrowRecords = map.get(endEl);
@@ -130,7 +129,7 @@ export class ArrowsManager {
             line = this.drawMarginArrow(startEl, endEl, startArrowData, endArrowData, startOffscreen, endOffscreen);
         }
         if (line) {
-            line.element.style.opacity = startArrowData.opacity.toString();
+            line.element.setCssStyles({ opacity: startArrowData.opacity.toString() });
         }
         return line;
     }
@@ -142,8 +141,8 @@ export class ArrowsManager {
         const plugs = getStartEndArrowPlugs(constants.DIAGONAL_ARROW, startArrowData.arrowArrowhead, endArrowData.arrowArrowhead);
 
         // For box type, adjust the start position to be at the bottom center of the box
-        let startAnchor: any = startEl;
-        let endAnchor: any = endEl;
+        let startAnchor: HTMLElement | ReturnType<typeof LeaderLine.PointAnchor> = startEl;
+        let endAnchor: HTMLElement | ReturnType<typeof LeaderLine.PointAnchor> = endEl;
 
         if (startArrowData.isBox) {
             const boxEl = this.findBoxElement(startEl);
@@ -165,8 +164,8 @@ export class ArrowsManager {
         // @ts-ignore
         const line = new LeaderLine({
             parent: this.container,
-            start: startAnchor as any,
-            end: endAnchor as any,
+            start: startAnchor,
+            end: endAnchor,
             color: color,
             size: constants.ARROW_SIZE,
             ...plugs,
@@ -183,8 +182,8 @@ export class ArrowsManager {
         const plugs = getStartEndArrowPlugs(constants.STRAIGHT_ARROW, startArrowData.arrowArrowhead, endArrowData.arrowArrowhead);
 
         // For box type, adjust the start position to be at the bottom center of the box
-        let startAnchor: any = startEl;
-        let endAnchor: any = endEl;
+        let startAnchor: HTMLElement | ReturnType<typeof LeaderLine.PointAnchor> = startEl;
+        let endAnchor: HTMLElement | ReturnType<typeof LeaderLine.PointAnchor> = endEl;
 
         if (startArrowData.isBox) {
             const boxEl = this.findBoxElement(startEl);
@@ -206,8 +205,8 @@ export class ArrowsManager {
         // @ts-ignore
         const line = new LeaderLine({
             parent: this.container,
-            start: startAnchor as any,
-            end: endAnchor as any,
+            start: startAnchor,
+            end: endAnchor,
             color: color,
             size: constants.ARROW_SIZE,
             ...plugs,
@@ -230,8 +229,8 @@ export class ArrowsManager {
         // @ts-ignore
         const line = new LeaderLine({
             parent: this.container,
-            start: startAnchor as any,
-            end: endAnchor as any,
+            start: startAnchor,
+            end: endAnchor,
             color: color,
             size: constants.ARROW_SIZE,
             ...plugs,
@@ -275,8 +274,8 @@ export class ArrowsManager {
         let closestBox: HTMLElement | null = null;
         let minDistance = Infinity;
         
-        for (const box of boxes) {
-            if (!(box instanceof HTMLElement)) continue;
+        for (const box of Array.from(boxes)) {
+            if (!box.instanceOf(HTMLElement)) continue;
             const distance = Math.abs(box.offsetLeft - el.offsetLeft);
             if (distance < minDistance) {
                 minDistance = distance;
@@ -312,14 +311,17 @@ export class ArrowsManager {
             const pos = arrow.from + 1;
             const {node, offset} = view.domAtPos(pos);
 
-            let el;
+            let el: HTMLElement | null = null;
             if (node.nodeType === Node.TEXT_NODE) {
                 // When the decoration is a MarkDecoration (when the cursor is on an arrow identifier), node is a text node
                 el = node.parentElement;
             }
             else {
                 // Otherwise, node is an Element
-                el = node.childNodes[offset-1] as HTMLElement;
+                const child = node.childNodes[offset - 1];
+                if (child?.instanceOf(HTMLElement)) {
+                    el = child;
+                }
             }
 
             if (!el) return;
@@ -338,8 +340,7 @@ export class ArrowsManager {
                 else return el;
             }
         }
-        catch (e) {
-            console.log(e);
+        catch {
             return;
         }
     }
