@@ -1,3 +1,3 @@
-# MoreArrows 1.1.2
+# MoreArrows 1.1.3
 
-Store review fixes: CSS classes / Obsidian DOM helpers instead of inline styles, settings debounce and declarative definitions, TypeScript/API cleanup, release attestations without extra assets.
+abecda7 release(plugin): 1.1.2
