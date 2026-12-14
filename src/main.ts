@@ -28,7 +28,11 @@ export default class ArrowsPlugin extends Plugin {
 	}
 
 	async loadSettings() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		const data: unknown = await this.loadData();
+		const partial = (data && typeof data === 'object')
+			? data as Partial<ArrowsPluginSettings>
+			: {};
+		this.settings = { ...DEFAULT_SETTINGS, ...partial };
 	}
 
 	async saveSettings() {

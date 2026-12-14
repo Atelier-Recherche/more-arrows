@@ -109,7 +109,7 @@ export class ArrowsViewPlugin {
                 continue;
             }
 
-            const arrowData = rangeCursor.value.spec.arrowIdentifierData as ArrowIdentifierData | undefined;
+            const arrowData = readArrowIdentifierData(rangeCursor.value);
             if (!arrowData) {
                 rangeCursor.next();
                 continue;
@@ -329,7 +329,7 @@ export const arrowsViewPlugin = ViewPlugin.fromClass(
                 if (deco == null) return;
 
                 // Fetch the scrollTo attribute from the decoration and scroll to that position
-                const scrollTo = deco.spec.scrollTo as number | undefined;
+                const scrollTo = readScrollTo(deco);
                 if (scrollTo == null) return;
 
                 view.dispatch({
@@ -341,6 +341,24 @@ export const arrowsViewPlugin = ViewPlugin.fromClass(
         }
     }
 );
+
+function readDecorationSpec(decoration: Decoration): Record<string, unknown> | undefined {
+    const spec: unknown = decoration.spec;
+    if (!spec || typeof spec !== "object") return undefined;
+    return spec as Record<string, unknown>;
+}
+
+function readArrowIdentifierData(decoration: Decoration): ArrowIdentifierData | undefined {
+    const spec = readDecorationSpec(decoration);
+    const value = spec?.arrowIdentifierData;
+    if (!value || typeof value !== "object") return undefined;
+    return value as ArrowIdentifierData;
+}
+
+function readScrollTo(decoration: Decoration): number | undefined {
+    const value = readDecorationSpec(decoration)?.scrollTo;
+    return typeof value === "number" ? value : undefined;
+}
 
 
 class PrettifiedCircle extends WidgetType {

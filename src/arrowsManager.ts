@@ -275,7 +275,7 @@ export class ArrowsManager {
         let minDistance = Infinity;
         
         for (const box of Array.from(boxes)) {
-            if (!box.instanceOf(HTMLElement)) continue;
+            if (!(box instanceof HTMLElement)) continue;
             const distance = Math.abs(box.offsetLeft - el.offsetLeft);
             if (distance < minDistance) {
                 minDistance = distance;
@@ -319,7 +319,7 @@ export class ArrowsManager {
             else {
                 // Otherwise, node is an Element
                 const child = node.childNodes[offset - 1];
-                if (child?.instanceOf(HTMLElement)) {
+                if (child instanceof HTMLElement) {
                     el = child;
                 }
             }

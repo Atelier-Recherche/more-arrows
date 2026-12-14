@@ -1663,7 +1663,7 @@ function rangeWithinExcludedContext(from, to, state) {
   const tree = (0, import_language.syntaxTree)(state);
   const tokenFrom = tree.resolveInner(from, 1).name;
   const tokenTo = tree.resolveInner(to, -1).name;
-  return ["math", "codeblock", "inline-code"].some((val) => tokenFrom.contains(val) || tokenTo.contains(val));
+  return ["math", "codeblock", "inline-code"].some((val) => tokenFrom.includes(val) || tokenTo.includes(val));
 }
 function arrowSourceToArrowIdentifierData(arrowSource) {
   const options = arrowSource.split("|");
@@ -1677,7 +1677,7 @@ function arrowSourceToArrowIdentifierData(arrowSource) {
     isBox: false
   };
   result.arrowArrowhead = result.isStart ? NOARROW : ARROW;
-  if (result.isStart && options.length === 2 && arrowPlugTypes.contains(options[1])) {
+  if (result.isStart && options.length === 2 && arrowPlugTypes.includes(options[1])) {
     result.isStart = false;
   }
   if (result.isStart && options.length === 2 && options[1] === BOX) {
@@ -1693,24 +1693,24 @@ function arrowSourceToArrowIdentifierData(arrowSource) {
   if (result.isStart) {
     for (const option of options) {
       const optionAsFloat = parseFloat(option);
-      if (option.contains(BOX)) {
+      if (option.includes(BOX)) {
         result.isBox = true;
         const parts = option.split(",");
         for (const part of parts) {
-          if (arrowTypes.contains(part)) {
+          if (arrowTypes.includes(part)) {
             result.type = part;
           }
         }
-      } else if (arrowTypes.contains(option)) {
+      } else if (arrowTypes.includes(option)) {
         result.type = option;
-      } else if (arrowPlugTypes.contains(option)) {
+      } else if (arrowPlugTypes.includes(option)) {
         result.arrowArrowhead = option;
       } else if (!isNaN(optionAsFloat) && optionAsFloat % 1 === 0) {
         result.track = optionAsFloat;
       } else if (!isNaN(optionAsFloat) && optionAsFloat > 0 && optionAsFloat < 1) {
         result.opacity = optionAsFloat;
       } else {
-        if (option.contains(",")) {
+        if (option.includes(",")) {
           const colors = option.split(",").map((c) => c.trim());
           if (!result.color) {
             result.color = colors[0];
@@ -1727,18 +1727,18 @@ function arrowSourceToArrowIdentifierData(arrowSource) {
     }
   } else if (!result.isBoxClosing) {
     for (const option of options) {
-      if (option.contains(BOX)) {
+      if (option.includes(BOX)) {
         result.isBox = true;
         const parts = option.split(",");
         for (const part of parts) {
-          if (arrowTypes.contains(part)) {
+          if (arrowTypes.includes(part)) {
             result.type = part;
           }
         }
-      } else if (arrowPlugTypes.contains(option)) {
+      } else if (arrowPlugTypes.includes(option)) {
         result.arrowArrowhead = option;
       } else {
-        if (option.contains(",")) {
+        if (option.includes(",")) {
           const colors = option.split(",").map((c) => c.trim());
           if (!result.color) {
             result.color = colors[0];
@@ -1857,7 +1857,9 @@ function makeArrowArc(line, radius) {
     return newPathData;
   }
   try {
-    const arrowId = line._id;
+    const arrowId = getLeaderLineId(line);
+    if (arrowId == null)
+      return;
     const elmsPath = document.getElementById("leader-line-" + arrowId + "-line-path");
     if (!elmsPath)
       return;
@@ -1867,6 +1869,10 @@ function makeArrowArc(line, radius) {
     elmsPath.setAttribute("d", addArc(pathData, radius));
   } catch {
   }
+}
+function getLeaderLineId(line) {
+  const maybeId = Reflect.get(line, "_id");
+  return typeof maybeId === "number" ? maybeId : void 0;
 }
 function posToOffscreenPosition(view, pos) {
   const viewport = view.viewport;
@@ -2138,7 +2144,7 @@ var ArrowsManager = class {
     let closestBox = null;
     let minDistance = Infinity;
     for (const box of Array.from(boxes)) {
-      if (!box.instanceOf(HTMLElement))
+      if (!(box instanceof HTMLElement))
         continue;
       const distance = Math.abs(box.offsetLeft - el.offsetLeft);
       if (distance < minDistance) {
@@ -2172,7 +2178,7 @@ var ArrowsManager = class {
         el = node.parentElement;
       } else {
         const child = node.childNodes[offset - 1];
-        if (child?.instanceOf(HTMLElement)) {
+        if (child instanceof HTMLElement) {
           el = child;
         }
       }
@@ -2323,7 +2329,7 @@ var ArrowsViewPlugin = class {
         rangeCursor.next();
         continue;
       }
-      const arrowData = rangeCursor.value.spec.arrowIdentifierData;
+      const arrowData = readArrowIdentifierData(rangeCursor.value);
       if (!arrowData) {
         rangeCursor.next();
         continue;
@@ -2489,7 +2495,7 @@ var arrowsViewPlugin = import_view2.ViewPlugin.fromClass(ArrowsViewPlugin, {
       const deco = rangeCursor.value;
       if (deco == null)
         return;
-      const scrollTo = deco.spec.scrollTo;
+      const scrollTo = readScrollTo(deco);
       if (scrollTo == null)
         return;
       view.dispatch({
@@ -2499,6 +2505,23 @@ var arrowsViewPlugin = import_view2.ViewPlugin.fromClass(ArrowsViewPlugin, {
     }
   }
 });
+function readDecorationSpec(decoration) {
+  const spec = decoration.spec;
+  if (!spec || typeof spec !== "object")
+    return void 0;
+  return spec;
+}
+function readArrowIdentifierData(decoration) {
+  const spec = readDecorationSpec(decoration);
+  const value = spec?.arrowIdentifierData;
+  if (!value || typeof value !== "object")
+    return void 0;
+  return value;
+}
+function readScrollTo(decoration) {
+  const value = readDecorationSpec(decoration)?.scrollTo;
+  return typeof value === "number" ? value : void 0;
+}
 var PrettifiedCircle = class extends import_view2.WidgetType {
   constructor(color, arrowIdentifierData) {
     super();
@@ -2576,7 +2599,9 @@ var ArrowsPlugin = class extends import_obsidian3.Plugin {
       leaderLineDefs.remove();
   }
   async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const data = await this.loadData();
+    const partial = data && typeof data === "object" ? data : {};
+    this.settings = { ...DEFAULT_SETTINGS, ...partial };
   }
   async saveSettings() {
     await this.saveData(this.settings);

@@ -55,7 +55,7 @@ export function rangeWithinExcludedContext(from: number, to: number, state: Edit
     const tokenFrom = tree.resolveInner(from, 1).name;
     const tokenTo = tree.resolveInner(to, -1).name;
 
-    return ["math", "codeblock", "inline-code"].some((val) => (tokenFrom.contains(val) || tokenTo.contains(val)));
+    return ["math", "codeblock", "inline-code"].some((val) => (tokenFrom.includes(val) || tokenTo.includes(val)));
 }
 
 export function arrowSourceToArrowIdentifierData(arrowSource: string):ArrowIdentifierData {
@@ -75,7 +75,7 @@ export function arrowSourceToArrowIdentifierData(arrowSource: string):ArrowIdent
 
     // Allow removing the arrowhead from an end identifier
     // By inserting "no-arrow" to the end of the syntax, e.g. {test|no-arrow}
-    if (result.isStart && options.length === 2 && arrowPlugTypes.contains(options[1])) {
+    if (result.isStart && options.length === 2 && arrowPlugTypes.includes(options[1])) {
         result.isStart = false;
     }
     
@@ -100,20 +100,20 @@ export function arrowSourceToArrowIdentifierData(arrowSource: string):ArrowIdent
             const optionAsFloat = parseFloat(option);
 
             // Check if option contains "box" (e.g., "straight,box" or "box")
-            if (option.contains(BOX)) {
+            if (option.includes(BOX)) {
                 result.isBox = true;
                 // Parse the type if it's combined (e.g., "straight,box")
                 const parts = option.split(",");
                 for (const part of parts) {
-                    if (arrowTypes.contains(part)) {
+                    if (arrowTypes.includes(part)) {
                         result.type = part;
                     }
                 }
             }
-            else if (arrowTypes.contains(option)) {
+            else if (arrowTypes.includes(option)) {
                 result.type = option;
             }
-            else if (arrowPlugTypes.contains(option)) {
+            else if (arrowPlugTypes.includes(option)) {
                 result.arrowArrowhead = option;
             }
             else if (!isNaN(optionAsFloat) && (optionAsFloat % 1 === 0)) {
@@ -125,7 +125,7 @@ export function arrowSourceToArrowIdentifierData(arrowSource: string):ArrowIdent
             else {
                 // Handle colors (can be two colors separated by comma for box)
                 // e.g., "#1e90ff, #ffffff" or just "#1e90ff"
-                if (option.contains(",")) {
+                if (option.includes(",")) {
                     const colors = option.split(",").map(c => c.trim());
                     if (!result.color) {
                         result.color = colors[0];
@@ -148,22 +148,22 @@ export function arrowSourceToArrowIdentifierData(arrowSource: string):ArrowIdent
     else if (!result.isBoxClosing) {
         // For end identifiers (not box closing), allow box option and color
         for (const option of options) {
-            if (option.contains(BOX)) {
+            if (option.includes(BOX)) {
                 result.isBox = true;
                 // Parse the type if it's combined (e.g., "straight,box")
                 const parts = option.split(",");
                 for (const part of parts) {
-                    if (arrowTypes.contains(part)) {
+                    if (arrowTypes.includes(part)) {
                         result.type = part;
                     }
                 }
             }
-            else if (arrowPlugTypes.contains(option)) {
+            else if (arrowPlugTypes.includes(option)) {
                 result.arrowArrowhead = option;
             }
             else {
                 // Handle colors for box border
-                if (option.contains(",")) {
+                if (option.includes(",")) {
                     const colors = option.split(",").map(c => c.trim());
                     if (!result.color) {
                         result.color = colors[0];
@@ -325,8 +325,8 @@ export function makeArrowArc(line: LeaderLine, radius: number) {
     }
 
     try {
-        // @ts-ignore
-        const arrowId:number = line._id;
+        const arrowId = getLeaderLineId(line);
+        if (arrowId == null) return;
 
         const elmsPath = document.getElementById("leader-line-" + arrowId + "-line-path");
         if (!elmsPath) return;
@@ -339,6 +339,11 @@ export function makeArrowArc(line: LeaderLine, radius: number) {
     catch {
         // Invalid path data.
     }
+}
+
+function getLeaderLineId(line: LeaderLine): number | undefined {
+    const maybeId: unknown = Reflect.get(line, '_id');
+    return typeof maybeId === 'number' ? maybeId : undefined;
 }
 
 // -1: offscreen before the user's view
