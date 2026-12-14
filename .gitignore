@@ -20,3 +20,7 @@ data.json
 
 # Exclude macOS Finder (System Explorer) View States
 .DS_Store
+build.ps1
+deploy.ps1
+release.ps1
+old/
