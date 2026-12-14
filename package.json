@@ -1,6 +1,6 @@
 {
 	"name": "more-arrows",
-	"version": "1.1.4",
+	"version": "1.1.5",
 	"description": "Draw arrows across different parts of your notes, similar to on paper.",
 	"main": "main.js",
 	"scripts": {
